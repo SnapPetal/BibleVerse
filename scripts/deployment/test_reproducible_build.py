@@ -29,7 +29,8 @@ class Timestamp(unittest.TestCase):
   root=Path(__file__).resolve().parents[2]
   for f in ['java-release.yml','pr.yml']:
    text=(root/'.github/workflows'/f).read_text()
-   self.assertIn('python scripts/deployment/reproducible_build.py --commit "$GITHUB_SHA"',text)
+   commit_variable='$APPLICATION_COMMIT' if f=='java-release.yml' else '$GITHUB_SHA'
+   self.assertIn(f'python scripts/deployment/reproducible_build.py --commit "{commit_variable}"',text)
    self.assertNotIn('mvn clean verify',text)
  def test_real_entrypoint_passes_immutable_timestamp_and_exact_versions(self):
   pins=(Path(__file__).resolve().parents[2]/'mise.toml').read_text()

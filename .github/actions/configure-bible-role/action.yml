@@ -1,0 +1,42 @@
+name: Configure scoped Bible AWS role
+description: Assume the Bible OIDC entry role, then one scoped deploy or publisher role
+inputs:
+  target-role:
+    required: true
+    description: Scoped role to assume (deploy or publisher)
+  session-name:
+    required: true
+    description: Session name for the scoped role
+runs:
+  using: composite
+  steps:
+    - name: Select scoped role
+      id: target
+      shell: bash
+      env:
+        TARGET_ROLE: ${{ inputs.target-role }}
+      run: |
+        case "$TARGET_ROLE" in
+          deploy) role="BibleVerseCdkDeploy" ;;
+          publisher) role="BibleVerseCdkFilePublisher" ;;
+          *) echo "Unsupported Bible AWS role." >&2; exit 1 ;;
+        esac
+        echo "arn=arn:aws:iam::664759038511:role/$role" >> "$GITHUB_OUTPUT"
+    - name: Authenticate fresh entry role with OIDC
+      uses: aws-actions/configure-aws-credentials@v6
+      with:
+        role-to-assume: arn:aws:iam::664759038511:role/GitHubActionsBibleVerseProdDeploy
+        aws-region: us-east-1
+        role-session-name: bible-entry-${{ github.run_id }}
+        allowed-account-ids: '664759038511'
+        unset-current-credentials: true
+        role-chaining: false
+    - name: Assume scoped role
+      uses: aws-actions/configure-aws-credentials@v6
+      with:
+        role-to-assume: ${{ steps.target.outputs.arn }}
+        role-chaining: true
+        role-skip-session-tagging: true
+        aws-region: us-east-1
+        role-session-name: ${{ inputs.session-name }}
+        allowed-account-ids: '664759038511'

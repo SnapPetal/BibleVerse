@@ -46,72 +46,28 @@ jobs:
           umask 077
           mkdir -p .private/cdk-source
           # Public source only, before AWS authentication: keep useful build/test diagnostics.
-          if [[ "$APPLICATION_COMMIT" == "$GITHUB_SHA" ]]; then
-            python scripts/deployment/reproducible_build.py --commit "$GITHUB_SHA"
-          else
-            python scripts/deployment/reproducible_build.py --commit "$APPLICATION_COMMIT"
-          fi
+          python scripts/deployment/reproducible_build.py --commit "$APPLICATION_COMMIT"
           (cd .infrastructure && pnpm install --frozen-lockfile && pnpm build && pnpm test)
           # Do not print a synthesized template; public-source synthesis errors remain visible.
           (cd .infrastructure && pnpm exec cdk synth bible-verse-stack --app 'pnpm exec ts-node bin/bibleverse-source-only.ts' --no-lookups --output ../.private/cdk-source --quiet) > .private/source-synth.stdout
-      - name: Authenticate Bible entry role for planning
-        uses: aws-actions/configure-aws-credentials@v6
+      - name: Configure deployment access for planning
+        uses: ./.github/actions/configure-bible-role
         with:
-          role-to-assume: arn:aws:iam::664759038511:role/GitHubActionsBibleVerseProdDeploy
-          aws-region: us-east-1
-          role-session-name: bible-entry-${{ github.run_id }}
-          allowed-account-ids: '664759038511'
-          unset-current-credentials: true
-          role-chaining: false
-      - name: Assume scoped deployment role
-        uses: aws-actions/configure-aws-credentials@v6
-        with:
-          role-to-assume: arn:aws:iam::664759038511:role/BibleVerseCdkDeploy
-          role-chaining: true
-          role-skip-session-tagging: true
-          aws-region: us-east-1
-          role-session-name: bible-java-${{ github.run_id }}
-          allowed-account-ids: '664759038511'
+          target-role: deploy
+          session-name: bible-java-${{ github.run_id }}
       - name: Check live baseline and application-only source changes
         run: python scripts/deployment/simple_deploy.py plan --template "${{ steps.application.outputs.root }}/.private/cdk-source/bible-verse-stack.template.json" --jar "${{ steps.application.outputs.root }}/target/bibleverse-2.0.0-aws.jar"
-      - name: Authenticate fresh Bible entry role for publication
-        uses: aws-actions/configure-aws-credentials@v6
+      - name: Configure publisher access
+        uses: ./.github/actions/configure-bible-role
         with:
-          role-to-assume: arn:aws:iam::664759038511:role/GitHubActionsBibleVerseProdDeploy
-          aws-region: us-east-1
-          role-session-name: bible-entry-${{ github.run_id }}
-          allowed-account-ids: '664759038511'
-          unset-current-credentials: true
-          role-chaining: false
-      - name: Assume scoped publisher role
-        uses: aws-actions/configure-aws-credentials@v6
-        with:
-          role-to-assume: arn:aws:iam::664759038511:role/BibleVerseCdkFilePublisher
-          role-chaining: true
-          role-skip-session-tagging: true
-          aws-region: us-east-1
-          role-session-name: bible-publish-${{ github.run_id }}
-          allowed-account-ids: '664759038511'
+          target-role: publisher
+          session-name: bible-publish-${{ github.run_id }}
       - name: Publish immutable application JAR
         run: python scripts/deployment/simple_deploy.py publish --template "${{ steps.application.outputs.root }}/.private/cdk-source/bible-verse-stack.template.json" --jar "${{ steps.application.outputs.root }}/target/bibleverse-2.0.0-aws.jar"
-      - name: Authenticate fresh Bible entry role for deployment
-        uses: aws-actions/configure-aws-credentials@v6
+      - name: Configure deployment access
+        uses: ./.github/actions/configure-bible-role
         with:
-          role-to-assume: arn:aws:iam::664759038511:role/GitHubActionsBibleVerseProdDeploy
-          aws-region: us-east-1
-          role-session-name: bible-entry-${{ github.run_id }}
-          allowed-account-ids: '664759038511'
-          unset-current-credentials: true
-          role-chaining: false
-      - name: Assume scoped deployment role
-        uses: aws-actions/configure-aws-credentials@v6
-        with:
-          role-to-assume: arn:aws:iam::664759038511:role/BibleVerseCdkDeploy
-          role-chaining: true
-          role-skip-session-tagging: true
-          aws-region: us-east-1
-          role-session-name: bible-java-${{ github.run_id }}
-          allowed-account-ids: '664759038511'
+          target-role: deploy
+          session-name: bible-java-${{ github.run_id }}
       - name: Deploy app versions, verify readiness, then move live aliases
         run: python scripts/deployment/simple_deploy.py deploy --template "${{ steps.application.outputs.root }}/.private/cdk-source/bible-verse-stack.template.json" --jar "${{ steps.application.outputs.root }}/target/bibleverse-2.0.0-aws.jar"
-

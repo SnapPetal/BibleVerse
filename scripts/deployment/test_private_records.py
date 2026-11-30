@@ -79,7 +79,17 @@ class Privacy(unittest.TestCase):
   self.assertEqual(text.count(dispatch),1)
   self.assertNotIn('inputs:',text.replace(dispatch,''))
   self.assertIn('python scripts/deployment/select_application.py --prepare',text)
-  self.assertLess(text.index('select_application.py --prepare'),text.index('aws-actions/configure-aws-credentials'))
+  role_action='./.github/actions/configure-bible-role'
+  self.assertLess(text.index('select_application.py --prepare'),text.index(role_action))
+  self.assertLess(text.index('reproducible_build.py'),text.index(role_action))
+  self.assertEqual(text.count('uses: '+role_action),3)
+  self.assertEqual(text.count('target-role: deploy'),2)
+  self.assertEqual(text.count('target-role: publisher'),1)
+  action=(root/'.github/actions/configure-bible-role/action.yml').read_text()
+  self.assertIn('unset-current-credentials: true',action)
+  self.assertIn('role-chaining: false',action)
+  self.assertIn('role-chaining: true',action)
+  self.assertIn('*) echo "Unsupported Bible AWS role."',action)
   for command in ['simple_deploy.py plan','simple_deploy.py publish','simple_deploy.py deploy']:
    self.assertIn(command,text)
   self.assertIn('cancel-in-progress: false',text)
@@ -87,9 +97,14 @@ class Privacy(unittest.TestCase):
   self.assertNotIn('.private/maven.log',text)
   self.assertNotIn('2>&1',text)
   self.assertIn('--no-lookups',text)
-  self.assertLess(text.index('reproducible_build.py'),text.index('aws-actions/configure-aws-credentials'))
   retired=(root/'.github/workflows/deploy.yml').read_text()
   for forbidden in ['upload-artifact','configure-aws-credentials','private-checkpoint','  push:','cdk deploy']:self.assertNotIn(forbidden,retired)
+ def test_production_workflows_share_one_non_cancelling_concurrency_group(self):
+  root=Path(__file__).resolve().parents[2]
+  for name in ['java-release.yml','setup-auth.yml','deploy.yml']:
+   text=(root/'.github/workflows'/name).read_text()
+   with self.subTest(workflow=name):
+    self.assertIn('concurrency:\n  group: bible-isolated-production\n  cancel-in-progress: false',text)
  def test_mock_public_archives_store_only_private_refs(self):
   cloud=Cloud(plan());record={'kind':'java-review','plan_sha256':'a'*64,'run_id':101,'private_template':{'Environment':'PRIVATE-SENTINEL'}};ident,_=cloud.upload_model(record)
   with zipfile.ZipFile(io.BytesIO(cloud.archive(ident))) as z:
@@ -106,4 +121,3 @@ class VersionFormat(unittest.TestCase):
   for value in ['', 'null','a'*1025,'unsafe?query','unsafe\nvalue','https://secret.example','Bearer secret']:
    with self.subTest(value=value[:20]),self.assertRaises(ValueError):p.reference(b'{}',value)
 if __name__=='__main__':unittest.main()
-
