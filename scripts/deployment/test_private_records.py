@@ -98,9 +98,10 @@ class Privacy(unittest.TestCase):
   self.assertNotIn('2>&1',text)
   self.assertIn('--no-lookups',text)
   self.assertFalse((root/'.github/workflows/deploy.yml').exists())
+  self.assertFalse((root/'.github/workflows/setup-auth.yml').exists())
  def test_production_workflows_share_one_non_cancelling_concurrency_group(self):
   root=Path(__file__).resolve().parents[2]
-  for name in ['java-release.yml','setup-auth.yml']:
+  for name in ['java-release.yml']:
    text=(root/'.github/workflows'/name).read_text()
    with self.subTest(workflow=name):
     self.assertIn('concurrency:\n  group: bible-isolated-production\n  cancel-in-progress: false',text)
